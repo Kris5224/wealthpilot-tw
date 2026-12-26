@@ -1,0 +1,1754 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#059669" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="WealthPilot" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>WealthPilot TW｜個人資產配置與一鍵記帳 PWA</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .tab-active {
+      background-color: #0f172a;
+      color: #ffffff;
+    }
+    .tab-inactive {
+      background-color: transparent;
+      color: #475569;
+    }
+    .tab-inactive:hover {
+      background-color: #e2e8f0;
+      color: #0f172a;
+    }
+    .chip-active {
+      background-color: #059669;
+      color: #ffffff;
+      border-color: #059669;
+    }
+    .chip-inactive {
+      background-color: #ffffff;
+      color: #334155;
+      border-color: #cbd5e1;
+    }
+    .chip-inactive:hover {
+      border-color: #059669;
+      color: #059669;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="compass" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">WealthPilot TW</h1>
+            <span id="save-status-badge" class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-medium">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>已自動存檔
+            </span>
+          </div>
+          <p id="price-sync-subtitle" class="text-xs text-slate-500 truncate">個人資產配置・台股盤後自動更新・一鍵記帳</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-open-gemini-modal" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition shadow-sm cursor-pointer">
+          <i data-lucide="sparkles" class="w-4 h-4 text-emerald-400"></i>
+          <span>複製給 Gemini</span>
+        </button>
+      </div>
+    </div>
+    <!-- Navigation Tabs -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 pb-2.5 overflow-x-auto no-scrollbar">
+      <nav class="flex items-center gap-1.5 min-w-max" role="tablist">
+        <button type="button" data-tab="overview" class="nav-tab tab-active inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition cursor-pointer">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>總覽與配置
+        </button>
+        <button type="button" data-tab="expenses" class="nav-tab tab-inactive inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition cursor-pointer">
+          <i data-lucide="zap" class="w-4 h-4"></i>一鍵記帳
+        </button>
+        <button type="button" data-tab="assets" class="nav-tab tab-inactive inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition cursor-pointer">
+          <i data-lucide="landmark" class="w-4 h-4"></i>銀行與台股
+        </button>
+        <button type="button" data-tab="fixed" class="nav-tab tab-inactive inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition cursor-pointer">
+          <i data-lucide="calendar-clock" class="w-4 h-4"></i>固定支出
+        </button>
+        <button type="button" data-tab="sync" class="nav-tab tab-inactive inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition cursor-pointer">
+          <i data-lucide="smartphone" class="w-4 h-4"></i>捷徑與備份
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+    <!-- Sample Data Notice Banner -->
+    <div id="sample-banner" class="hidden rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div class="flex items-start sm:items-center gap-2.5 text-amber-900 text-xs sm:text-sm">
+        <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5 sm:mt-0"></i>
+        <span>銀行帳戶與台股庫存目前帶入<strong>範例數據</strong>方便預覽（請自行填入或匯入私人 JSON 備份檔）。請至「銀行與台股」編輯或一鍵清空，部署後資料將永久保存在本機。</span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-clear-samples" type="button" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition cursor-pointer">清空範例資產</button>
+        <button id="btn-dismiss-banner" type="button" class="px-2.5 py-1.5 rounded-lg text-amber-800 hover:bg-amber-100 text-xs font-medium transition cursor-pointer">知道了</button>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 1: OVERVIEW ==================== -->
+    <section id="view-overview" class="tab-view space-y-5">
+      <!-- Top KPI Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+            <span>總資產淨值 (NTD)</span>
+            <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">銀行＋台股</span>
+          </div>
+          <div id="kpi-net-worth" class="mt-2 text-2xl font-bold tracking-tight text-slate-900">$0</div>
+          <div id="kpi-net-worth-sub" class="mt-1 text-xs text-slate-500">現金 0% ・ 台股 0%</div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+            <span>銀行現金總額</span>
+            <span id="kpi-ef-badge" class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">預備金 0 個月</span>
+          </div>
+          <div id="kpi-cash-total" class="mt-2 text-2xl font-bold tracking-tight text-slate-900">$0</div>
+          <div id="kpi-cash-sub" class="mt-1 text-xs text-slate-500">共 0 個帳戶</div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+            <span>台股總市值</span>
+            <span id="kpi-stock-roi-badge" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">0.0%</span>
+          </div>
+          <div id="kpi-stock-value" class="mt-2 text-2xl font-bold tracking-tight text-slate-900">$0</div>
+          <div id="kpi-stock-pnl" class="mt-1 text-xs text-slate-500">未實現損益 $0</div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+            <span>本月預估可投資結餘</span>
+            <span id="kpi-savings-rate" class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">儲蓄率 0%</span>
+          </div>
+          <div id="kpi-monthly-surplus" class="mt-2 text-2xl font-bold tracking-tight text-emerald-700">$0</div>
+          <div id="kpi-monthly-sub" class="mt-1 text-xs text-slate-500">實領 $0 − 支出 $0</div>
+        </div>
+      </div>
+
+      <!-- Income & 2026 Statutory Deduction Simulator -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="wallet" class="w-4 h-4 text-emerald-600"></i>
+              月現金流試算（2026 台灣勞健保法定級距）
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">自動依 2026 台灣勞健保法定級距試算實領金額（所有資料僅存於您的裝置）</p>
+          </div>
+          <div class="text-xs font-medium text-slate-600 bg-slate-100 px-3 py-1.5 rounded-lg">
+            本月預估實領：<span id="sim-net-income" class="font-bold text-slate-900">$48,070</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="space-y-1.5">
+            <label for="input-base-salary" class="flex justify-between text-xs font-medium text-slate-700">
+              <span>全薪（未扣勞健保）</span>
+              <span id="label-base-salary" class="font-semibold text-slate-900">$50,000</span>
+            </label>
+            <input id="input-base-salary" type="number" min="29500" max="300000" step="1000" value="50000" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <p class="text-[11px] text-slate-500">法定扣除：勞保 $<span id="calc-labor">1,145</span> ＋ 健保 $<span id="calc-nhi">943</span></p>
+          </div>
+
+          <div class="space-y-1.5">
+            <label for="input-overtime" class="flex justify-between text-xs font-medium text-slate-700">
+              <span>本月預估加班費（平均 $5K～$15K）</span>
+              <span id="label-overtime" class="font-semibold text-emerald-700">+$0</span>
+            </label>
+            <input id="input-overtime" type="range" min="0" max="25000" step="500" value="0" class="w-full accent-emerald-600 mt-2 cursor-pointer" />
+            <div class="flex justify-between text-[11px] text-slate-400">
+              <span>$0</span><span>$5,000</span><span>$10,000</span><span>$15,000</span><span>$25,000</span>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <label for="select-pension" class="flex justify-between text-xs font-medium text-slate-700">
+              <span>勞退自願提繳（享免稅優惠）</span>
+              <span id="label-pension-amt" class="font-semibold text-slate-900">$0 / 月</span>
+            </label>
+            <select id="select-pension" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer">
+              <option value="0">0%（不自提）</option>
+              <option value="3">3%（中度節稅）</option>
+              <option value="6">6%（上限節稅）</option>
+            </select>
+            <p class="text-[11px] text-slate-500">以月提繳級距 $60,800 試算（不計入年度綜所稅）</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts Row -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold text-slate-900">目前資產配置結構</h3>
+            <span class="text-xs text-slate-500">依銀行餘額＋台股市值</span>
+          </div>
+          <div class="relative h-64">
+            <canvas id="chart-allocation"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold text-slate-900">本月現金流結構</h3>
+            <span class="text-xs text-slate-500">實領收入 vs 支出與可投資結餘</span>
+          </div>
+          <div class="relative h-64">
+            <canvas id="chart-cashflow"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rebalancing & Target Allocation Advisor -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="scale" class="w-4 h-4 text-emerald-600"></i>
+              目標資產配置與再平衡建議
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5">預設參考比例：現金預備 25%・核心市值 ETF 55%・衛星/個股 20%（可自由調整）</p>
+          </div>
+          <div id="target-sum-badge" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 self-start sm:self-auto">
+            目標合計：100%
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+              <span>現金與預備金</span>
+              <span id="target-cash-pct-lbl">25%</span>
+            </div>
+            <input id="target-cash-pct" type="range" min="5" max="80" step="5" value="25" class="w-full accent-slate-700 cursor-pointer" />
+            <div id="rebal-cash-msg" class="mt-2 text-xs text-slate-600"></div>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+              <span>核心 ETF（市值型/大盤）</span>
+              <span id="target-core-pct-lbl">55%</span>
+            </div>
+            <input id="target-core-pct" type="range" min="10" max="90" step="5" value="55" class="w-full accent-emerald-600 cursor-pointer" />
+            <div id="rebal-core-msg" class="mt-2 text-xs text-slate-600"></div>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+              <span>衛星配置（主題 ETF / 個股）</span>
+              <span id="target-sat-pct-lbl">20%</span>
+            </div>
+            <input id="target-sat-pct" type="range" min="0" max="70" step="5" value="20" class="w-full accent-blue-600 cursor-pointer" />
+            <div id="rebal-sat-msg" class="mt-2 text-xs text-slate-600"></div>
+          </div>
+        </div>
+
+        <div id="rebal-action-box" class="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3.5 text-xs sm:text-sm text-emerald-950 leading-relaxed"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: ONE-TAP EXPENSES ==================== -->
+    <section id="view-expenses" class="tab-view hidden space-y-5">
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="zap" class="w-4 h-4 text-amber-500"></i>
+              一鍵快記（消費當下點一下就入帳）
+            </h2>
+            <p class="text-xs text-slate-500">先選預設付款方式，再點常用消費卡片立即記帳；或於下方輸入自訂金額。</p>
+          </div>
+          <div class="flex items-center gap-1.5 text-xs text-slate-600">
+            <span>本月已記變動消費：</span>
+            <span id="expense-month-total" class="font-bold text-rose-600 text-sm">$0</span>
+          </div>
+        </div>
+
+        <!-- Payment Method Selector -->
+        <div class="mb-4">
+          <div class="text-xs font-semibold text-slate-600 mb-2">付款方式（行動支付 / 刷卡 / 實體）</div>
+          <div id="payment-method-chips" class="flex flex-wrap gap-2">
+            <button type="button" data-method="Apple Pay" class="method-chip chip-active px-3 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer">Apple Pay</button>
+            <button type="button" data-method="LINE Pay" class="method-chip chip-inactive px-3 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer">LINE Pay</button>
+            <button type="button" data-method="信用卡" class="method-chip chip-inactive px-3 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer">信用卡刷卡</button>
+            <button type="button" data-method="全支付" class="method-chip chip-inactive px-3 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer">全支付</button>
+            <button type="button" data-method="現金" class="method-chip chip-inactive px-3 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer">實體現金</button>
+            <button type="button" data-method="轉帳" class="method-chip chip-inactive px-3 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer">銀行轉帳</button>
+          </div>
+        </div>
+
+        <!-- One-Tap Common Items -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5 mb-5">
+          <button type="button" data-preset='{"merchant":"早餐","amount":85,"category":"飲食"}' class="preset-btn p-3 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/50 text-left transition cursor-pointer">
+            <div class="text-xs font-semibold text-slate-800">早餐</div>
+            <div class="text-sm font-bold text-emerald-700 mt-0.5">$85</div>
+          </button>
+          <button type="button" data-preset='{"merchant":"午/晚餐","amount":140,"category":"飲食"}' class="preset-btn p-3 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/50 text-left transition cursor-pointer">
+            <div class="text-xs font-semibold text-slate-800">午/晚餐</div>
+            <div class="text-sm font-bold text-emerald-700 mt-0.5">$140</div>
+          </button>
+          <button type="button" data-preset='{"merchant":"咖啡/飲料","amount":65,"category":"飲食"}' class="preset-btn p-3 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/50 text-left transition cursor-pointer">
+            <div class="text-xs font-semibold text-slate-800">咖啡/飲料</div>
+            <div class="text-sm font-bold text-emerald-700 mt-0.5">$65</div>
+          </button>
+          <button type="button" data-preset='{"merchant":"超商採買","amount":110,"category":"生活"}' class="preset-btn p-3 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/50 text-left transition cursor-pointer">
+            <div class="text-xs font-semibold text-slate-800">超商採買</div>
+            <div class="text-sm font-bold text-emerald-700 mt-0.5">$110</div>
+          </button>
+          <button type="button" data-preset='{"merchant":"加油/停車","amount":150,"category":"交通"}' class="preset-btn p-3 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/50 text-left transition cursor-pointer">
+            <div class="text-xs font-semibold text-slate-800">加油/停車</div>
+            <div class="text-sm font-bold text-emerald-700 mt-0.5">$150</div>
+          </button>
+          <button type="button" data-preset='{"merchant":"聚餐/娛樂","amount":500,"category":"娛樂"}' class="preset-btn p-3 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/50 text-left transition cursor-pointer">
+            <div class="text-xs font-semibold text-slate-800">聚餐/娛樂</div>
+            <div class="text-sm font-bold text-emerald-700 mt-0.5">$500</div>
+          </button>
+        </div>
+
+        <!-- Custom Expense Form -->
+        <form id="form-add-expense" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-4 border-t border-slate-100">
+          <div>
+            <label for="exp-amount" class="block text-xs font-medium text-slate-600 mb-1">金額 (NTD) *</label>
+            <input id="exp-amount" type="number" min="1" step="1" required placeholder="例如 250" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label for="exp-merchant" class="block text-xs font-medium text-slate-600 mb-1">商家 / 項目 *</label>
+            <input id="exp-merchant" type="text" required placeholder="例如 7-11、全聯、拉麵" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label for="exp-category" class="block text-xs font-medium text-slate-600 mb-1">分類</label>
+            <select id="exp-category" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="飲食">飲食</option>
+              <option value="交通">交通</option>
+              <option value="生活">生活日用</option>
+              <option value="購物">購物</option>
+              <option value="娛樂">娛樂社交</option>
+              <option value="醫療">醫療保健</option>
+              <option value="其他">其他</option>
+            </select>
+          </div>
+          <div>
+            <label for="exp-deduct-bank" class="block text-xs font-medium text-slate-600 mb-1">連動扣除銀行帳戶（選填）</label>
+            <select id="exp-deduct-bank" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="">僅記帳（信用卡待繳/不扣活存）</option>
+            </select>
+          </div>
+          <div class="flex items-end">
+            <button type="submit" class="w-full py-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition shadow-sm cursor-pointer">
+              新增紀錄
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Expense History Table -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <h3 class="text-sm font-bold text-slate-900">消費明細紀錄</h3>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="filter-exp-method" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+              <option value="ALL">全部付款方式</option>
+              <option value="Apple Pay">Apple Pay</option>
+              <option value="LINE Pay">LINE Pay</option>
+              <option value="信用卡">信用卡</option>
+              <option value="全支付">全支付</option>
+              <option value="現金">現金</option>
+              <option value="轉帳">轉帳</option>
+            </select>
+            <select id="filter-exp-cat" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+              <option value="ALL">全部分類</option>
+              <option value="飲食">飲食</option>
+              <option value="交通">交通</option>
+              <option value="生活">生活日用</option>
+              <option value="購物">購物</option>
+              <option value="娛樂">娛樂社交</option>
+              <option value="醫療">醫療保健</option>
+              <option value="其他">其他</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="border-b border-slate-200 text-xs text-slate-500">
+                <th class="py-2.5 pr-3 font-medium">日期時間</th>
+                <th class="py-2.5 px-3 font-medium">項目 / 商家</th>
+                <th class="py-2.5 px-3 font-medium">分類</th>
+                <th class="py-2.5 px-3 font-medium">付款方式</th>
+                <th class="py-2.5 px-3 font-medium text-right">金額</th>
+                <th class="py-2.5 pl-3 font-medium text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="expense-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: BANKS & TW STOCKS ==================== -->
+    <section id="view-assets" class="tab-view hidden space-y-5">
+      <!-- Bank Accounts Card -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="landmark" class="w-4 h-4 text-emerald-600"></i>
+              各家銀行帳戶餘額
+            </h2>
+            <p class="text-xs text-slate-500">隨時更新活存、高利活存與證券交割戶餘額，所有變更自動保存在您的裝置。</p>
+          </div>
+          <button id="btn-add-bank-modal" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition cursor-pointer self-start sm:self-auto">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>新增銀行帳戶
+          </button>
+        </div>
+
+        <div id="bank-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+
+      <!-- Taiwan Stock Holdings Card -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="trending-up" class="w-4 h-4 text-emerald-600"></i>
+              台股庫存損益與市值
+            </h2>
+            <p id="prices-json-status" class="text-xs text-slate-500">部署至 GitHub Pages 後，每日盤後將自動同步上市／上櫃最新收盤價。</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-sync-prices" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition cursor-pointer">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>同步盤後收盤價
+            </button>
+            <button id="btn-csv-import-modal" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer">
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>CSV / 現價貼上
+            </button>
+            <button id="btn-add-stock-modal" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition cursor-pointer">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>新增台股持股
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="border-b border-slate-200 text-xs text-slate-500">
+                <th class="py-2.5 pr-3 font-medium">標的</th>
+                <th class="py-2.5 px-3 font-medium">類別</th>
+                <th class="py-2.5 px-3 font-medium text-right">股數</th>
+                <th class="py-2.5 px-3 font-medium text-right">均價</th>
+                <th class="py-2.5 px-3 font-medium text-right">現價</th>
+                <th class="py-2.5 px-3 font-medium text-right">市值</th>
+                <th class="py-2.5 px-3 font-medium text-right">未實現損益</th>
+                <th class="py-2.5 pl-3 font-medium text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="stock-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: FIXED EXPENSES ==================== -->
+    <section id="view-fixed" class="tab-view hidden space-y-5">
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="calendar-clock" class="w-4 h-4 text-emerald-600"></i>
+              固定支出與年繳攤提管理
+            </h2>
+            <p class="text-xs text-slate-500">年繳與季繳費用會自動換算為「每月預留攤提額」，讓每月現金流計算更真實。</p>
+          </div>
+          <div class="flex items-center gap-3 text-xs">
+            <div class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700">
+              月均固定支出：<span id="fixed-monthly-sum" class="font-bold text-slate-900">$0</span>
+            </div>
+            <div class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700">
+              年度總固定支出：<span id="fixed-annual-sum" class="font-bold text-slate-900">$0</span>
+            </div>
+          </div>
+        </div>
+
+        <form id="form-add-fixed" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mb-5 pb-5 border-b border-slate-100">
+          <div class="lg:col-span-2">
+            <label for="fix-name" class="block text-xs font-medium text-slate-600 mb-1">支出項目名稱 *</label>
+            <input id="fix-name" type="text" required placeholder="例如 房租、電話費、健身房、Netflix" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label for="fix-amount" class="block text-xs font-medium text-slate-600 mb-1">金額 (NTD) *</label>
+            <input id="fix-amount" type="number" min="1" step="1" required placeholder="例如 1200" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label for="fix-cycle" class="block text-xs font-medium text-slate-600 mb-1">繳費週期</label>
+            <select id="fix-cycle" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="monthly">每月繳</option>
+              <option value="quarterly">每季繳 (÷3)</option>
+              <option value="yearly">每年繳 (÷12)</option>
+            </select>
+          </div>
+          <div class="flex items-end">
+            <button type="submit" class="w-full py-2 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition cursor-pointer">
+              新增固定支出
+            </button>
+          </div>
+        </form>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="border-b border-slate-200 text-xs text-slate-500">
+                <th class="py-2.5 pr-3 font-medium">項目名稱</th>
+                <th class="py-2.5 px-3 font-medium">繳費週期</th>
+                <th class="py-2.5 px-3 font-medium text-right">原始金額</th>
+                <th class="py-2.5 px-3 font-medium text-right">每月攤提</th>
+                <th class="py-2.5 px-3 font-medium text-right">年度合計</th>
+                <th class="py-2.5 pl-3 font-medium text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="fixed-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: SHORTCUTS & BACKUP ==================== -->
+    <section id="view-sync" class="tab-view hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- Apple Pay / LINE Pay Automation Guide -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="smartphone" class="w-4 h-4 text-emerald-600"></i>
+              iPhone Apple Pay 自動記帳（捷徑設定）
+            </h2>
+            <p class="text-xs text-slate-500 mt-1">部署至 GitHub Pages 後即擁有固定網址，直接串接 iOS「捷徑」自動化，感應付款當下自動入帳並防重複寫入。</p>
+          </div>
+
+          <ol class="space-y-2.5 text-xs sm:text-sm text-slate-700 list-decimal list-inside bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <li>打開 iPhone「<strong>捷徑</strong>」App →「<strong>自動化</strong>」→「+」。</li>
+            <li>選擇「<strong>交易</strong>」→ 勾選常用卡片 → 選「<strong>立即執行</strong>」。</li>
+            <li>新增「<strong>打開 URL</strong>」動作，填入您的 GitHub Pages 網址加上下方參數，並把金額與商家換成「捷徑輸入」變數。</li>
+            <li><strong>LINE Pay / 現金消費</strong>：直接打開主畫面 WealthPilot 圖示，於「一鍵記帳」點一下即可完成。</li>
+          </ol>
+
+          <div class="space-y-2">
+            <label for="shortcut-url-preview" class="block text-xs font-semibold text-slate-700">自動記帳 URL 參數範本（系統自動偵測目前網址）</label>
+            <input id="shortcut-url-preview" type="text" readonly value="?quick=1&amt=120&merchant=7-11&method=Apple%20Pay&cat=飲食" class="w-full px-3 py-2 text-xs font-mono bg-slate-100 border border-slate-300 rounded-xl text-slate-700" />
+            <div class="flex flex-wrap gap-2">
+              <button id="btn-test-quick-param" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition cursor-pointer">
+                模擬 Apple Pay 感應 $120 入帳
+              </button>
+              <button id="btn-copy-shortcut-tpl" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer">
+                複製完整網址範本
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Backup & Restore -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="hard-drive-download" class="w-4 h-4 text-emerald-600"></i>
+              本機永久儲存與跨裝置備份
+            </h2>
+            <p class="text-xs text-slate-500 mt-1">部署至 GitHub Pages 後，所有修改會永久保留在您的手機／電腦本機儲存中（不會隨分頁關閉消失，也不會上傳您的私人資產至公開儲存庫）。</p>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+            <div><strong>本機儲存狀態：</strong><span id="storage-detail-text">就緒（自動寫入）</span></div>
+            <div class="mt-1"><strong>跨裝置同步方式：</strong>在電腦匯出 JSON 備份檔，傳到手機後點「匯入 JSON 備份檔」即可無縫接續。</div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button id="btn-export-json" type="button" class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition cursor-pointer">
+              <i data-lucide="download" class="w-4 h-4"></i>下載 JSON 完整備份
+            </button>
+            <label class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition cursor-pointer">
+              <i data-lucide="upload" class="w-4 h-4"></i>匯入 JSON 備份檔
+              <input id="input-import-json" type="file" accept=".json" class="hidden" />
+            </label>
+          </div>
+
+          <div class="pt-4 border-t border-slate-100 space-y-2">
+            <h3 class="text-xs font-semibold text-slate-700">重設選項</h3>
+            <div class="flex flex-wrap gap-2">
+              <button id="btn-reset-default" type="button" class="px-3 py-1.5 rounded-lg border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-medium transition cursor-pointer">
+                恢復初始預設值
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODALS ==================== -->
+  <!-- Gemini Export Modal -->
+  <div id="modal-gemini" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 shadow-xl border border-slate-200 space-y-4 max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="sparkles" class="w-4 h-4 text-emerald-600"></i>
+          匯出資產配置快照（貼回給 Gemini 討論）
+        </h3>
+        <button type="button" data-close-modal="modal-gemini" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-600">複製下方摘要並直接貼到與 Gemini 的對話框，即可根據最新帳戶餘額、台股庫存損益與本月消費討論操作策略。</p>
+      <textarea id="gemini-brief-text" readonly class="w-full flex-1 min-h-[260px] p-3 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl text-slate-800 focus:outline-none"></textarea>
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" data-close-modal="modal-gemini" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 cursor-pointer">關閉</button>
+        <button id="btn-copy-gemini-brief" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition cursor-pointer">一鍵複製全文</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add/Edit Bank Modal -->
+  <div id="modal-bank" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="modal-bank-title" class="text-base font-bold text-slate-900">新增銀行帳戶</h3>
+        <button type="button" data-close-modal="modal-bank" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="form-bank" class="space-y-3">
+        <input id="bank-id" type="hidden" />
+        <div>
+          <label for="bank-name" class="block text-xs font-medium text-slate-600 mb-1">銀行與帳戶名稱 *</label>
+          <input id="bank-name" type="text" required placeholder="例如 永豐大戶、台新 Richart、交割戶" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="bank-type" class="block text-xs font-medium text-slate-600 mb-1">帳戶類型</label>
+            <select id="bank-type" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
+              <option value="高利活存">高利活存</option>
+              <option value="一般活存">一般活存</option>
+              <option value="證券交割戶">證券交割戶</option>
+              <option value="定存">定存</option>
+            </select>
+          </div>
+          <div>
+            <label for="bank-apr" class="block text-xs font-medium text-slate-600 mb-1">活存年利率 (%)</label>
+            <input id="bank-apr" type="number" min="0" max="20" step="0.05" value="1.5" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+          </div>
+        </div>
+        <div>
+          <label for="bank-balance" class="block text-xs font-medium text-slate-600 mb-1">目前餘額 (NTD) *</label>
+          <input id="bank-balance" type="number" min="0" step="1" required placeholder="例如 150000" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="modal-bank" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer">取消</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer">儲存帳戶</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add/Edit Stock Modal -->
+  <div id="modal-stock" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="modal-stock-title" class="text-base font-bold text-slate-900">新增台股持股</h3>
+        <button type="button" data-close-modal="modal-stock" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="form-stock" class="space-y-3">
+        <input id="stock-id" type="hidden" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="stock-ticker" class="block text-xs font-medium text-slate-600 mb-1">股票代號 *</label>
+            <input id="stock-ticker" type="text" required placeholder="例如 0050" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+          </div>
+          <div>
+            <label for="stock-name" class="block text-xs font-medium text-slate-600 mb-1">標的名稱 *</label>
+            <input id="stock-name" type="text" required placeholder="例如 元大台灣50" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+          </div>
+        </div>
+        <div>
+          <label for="stock-cat" class="block text-xs font-medium text-slate-600 mb-1">資產分類</label>
+          <select id="stock-cat" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
+            <option value="核心ETF">核心ETF（市值型）</option>
+            <option value="主題ETF">主題ETF（科技/高息）</option>
+            <option value="個股">個股（衛星配置）</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label for="stock-shares" class="block text-xs font-medium text-slate-600 mb-1">股數 *</label>
+            <input id="stock-shares" type="number" min="1" step="1" required placeholder="1000" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+          </div>
+          <div>
+            <label for="stock-avg" class="block text-xs font-medium text-slate-600 mb-1">均價 *</label>
+            <input id="stock-avg" type="number" min="0.01" step="0.01" required placeholder="180" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+          </div>
+          <div>
+            <label for="stock-price" class="block text-xs font-medium text-slate-600 mb-1">現價 *</label>
+            <input id="stock-price" type="number" min="0.01" step="0.01" required placeholder="195" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="modal-stock" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer">取消</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">儲存持股</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- CSV / Quick Price Import Modal -->
+  <div id="modal-csv" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">批次匯入 CSV 或快速更新收盤價</h3>
+        <button type="button" data-close-modal="modal-csv" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="text-xs text-slate-600 space-y-1">
+        <p>支援兩種格式（可直接貼上盤後報告文末的 CSV 區塊）：</p>
+        <p>1. <strong>完整 6 欄匯入：</strong><code class="bg-slate-100 px-1 py-0.5 rounded">代號,名稱,分類,股數,均價,現價</code></p>
+        <p>2. <strong>僅更新現價（2 欄）：</strong><code class="bg-slate-100 px-1 py-0.5 rounded">0050 198.5</code> 或 <code class="bg-slate-100 px-1 py-0.5 rounded">0050,198.5</code></p>
+      </div>
+      <textarea id="csv-input-area" rows="6" placeholder="0050,元大台灣50,核心ETF,1000,175,195&#10;2330,台積電,個股,200,980,1080" class="w-full p-3 text-xs font-mono border border-slate-300 rounded-xl"></textarea>
+      <div class="flex items-center justify-between">
+        <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+          <input id="csv-replace-all" type="checkbox" class="rounded accent-emerald-600" />
+          <span>完整 6 欄匯入時取代現有持股</span>
+        </label>
+        <div class="flex gap-2">
+          <button type="button" data-close-modal="modal-csv" class="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer">取消</button>
+          <button id="btn-run-csv-import" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">套用更新</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-medium shadow-lg">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toast-msg">已儲存</span>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'wealth_pilot_tw_v2';
+
+      function getDefaultState() {
+        return {
+          profile: {
+            birthDate: '',
+            gender: '',
+            occupation: '',
+            baseSalary: 50000,
+            overtime: 0,
+            pensionRate: 0
+          },
+          targets: {
+            cash: 25,
+            core: 55,
+            sat: 20
+          },
+          usingSampleAssets: true,
+          dismissedBanner: false,
+          selectedMethod: 'Apple Pay',
+          lastSavedAt: '',
+          lastPriceSyncAt: '',
+          banks: [
+            { id: 'b1', name: '高利活存主帳戶（範例）', type: '高利活存', apr: 1.5, balance: 250000 },
+            { id: 'b2', name: '證券交割戶（範例）', type: '證券交割戶', apr: 0.5, balance: 80000 },
+            { id: 'b3', name: '日常消費帳戶（範例）', type: '一般活存', apr: 0.7, balance: 45000 }
+          ],
+          stocks: [
+            { id: 's1', ticker: '0050', name: '元大台灣50（範例）', category: '核心ETF', shares: 1500, avgCost: 172, currentPrice: 196 },
+            { id: 's2', ticker: '006208', name: '富邦台50（範例）', category: '核心ETF', shares: 2000, avgCost: 102, currentPrice: 115 },
+            { id: 's3', ticker: '2330', name: '台積電（範例）', category: '個股', shares: 150, avgCost: 960, currentPrice: 1080 }
+          ],
+          fixedExpenses: [
+            { id: 'f1', name: '通勤月票（範例）', amount: 1200, cycle: 'monthly' }
+          ],
+          expenses: []
+        };
+      }
+
+      let state = loadState();
+      let allocationChart = null;
+      let cashflowChart = null;
+      let toastTimer = null;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            return Object.assign(getDefaultState(), JSON.parse(raw));
+          }
+        } catch (e) {}
+        return getDefaultState();
+      }
+
+      function saveState() {
+        state.lastSavedAt = nowDateTimeStr();
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          const detail = document.getElementById('storage-detail-text');
+          if (detail) detail.textContent = `已永久儲存於本機（最後更新：${state.lastSavedAt}）`;
+        } catch (e) {}
+      }
+
+      function fmtCurrency(n) {
+        const num = Number(n) || 0;
+        const sign = num < 0 ? '-' : '';
+        return sign + '$' + Math.round(Math.abs(num)).toLocaleString('zh-TW');
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        const msgEl = document.getElementById('toast-msg');
+        if (!el || !msgEl) return;
+        msgEl.textContent = msg;
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.add('hidden');
+          el.classList.remove('flex');
+        }, 2800);
+      }
+
+      function calcStatutoryDeductions(baseSalary, pensionRate) {
+        const salary = Math.max(0, Number(baseSalary) || 0);
+        const laborBracket = Math.min(Math.max(salary, 29500), 45800);
+        const laborFee = Math.round(laborBracket * 0.125 * 0.2);
+
+        const nhiBrackets = [29500, 30300, 31800, 33300, 34800, 36300, 38200, 40100, 42000, 43900, 45800, 48200, 50600, 53000, 55400, 57800, 60800, 63800, 66800, 69800, 72800, 76500, 80200, 83900, 87600, 92100, 96600, 101100, 105600, 110100, 115500, 120900, 126300, 131700, 137100, 142500, 147900, 150000];
+        let nhiBracket = 313000;
+        for (let i = 0; i < nhiBrackets.length; i++) {
+          if (salary <= nhiBrackets[i]) {
+            nhiBracket = nhiBrackets[i];
+            break;
+          }
+        }
+        const nhiFee = Math.round(nhiBracket * 0.0517 * 0.3);
+        const pensionBracket = Math.min(nhiBracket, 150000);
+        const pensionFee = Math.round(pensionBracket * ((Number(pensionRate) || 0) / 100));
+
+        return { laborFee, nhiFee, pensionFee, pensionBracket };
+      }
+
+      function monthlyEquivalent(item) {
+        const amt = Number(item.amount) || 0;
+        if (item.cycle === 'yearly') return amt / 12;
+        if (item.cycle === 'quarterly') return amt / 3;
+        return amt;
+      }
+
+      function computeMetrics() {
+        const cashTotal = state.banks.reduce((s, b) => s + (Number(b.balance) || 0), 0);
+        let coreVal = 0;
+        let themeVal = 0;
+        let indivVal = 0;
+        let totalCost = 0;
+
+        state.stocks.forEach(st => {
+          const val = (Number(st.shares) || 0) * (Number(st.currentPrice) || 0);
+          const cost = (Number(st.shares) || 0) * (Number(st.avgCost) || 0);
+          totalCost += cost;
+          if (st.category === '核心ETF') coreVal += val;
+          else if (st.category === '主題ETF') themeVal += val;
+          else indivVal += val;
+        });
+
+        const stockTotal = coreVal + themeVal + indivVal;
+        const stockPnl = stockTotal - totalCost;
+        const stockRoi = totalCost > 0 ? (stockPnl / totalCost) * 100 : 0;
+        const netWorth = cashTotal + stockTotal;
+
+        const ded = calcStatutoryDeductions(state.profile.baseSalary, state.profile.pensionRate);
+        const netBase = Math.max(0, state.profile.baseSalary - ded.laborFee - ded.nhiFee - ded.pensionFee);
+        const netIncome = netBase + (Number(state.profile.overtime) || 0);
+
+        const fixedMonthly = state.fixedExpenses.reduce((s, f) => s + monthlyEquivalent(f), 0);
+        const variableMonthly = state.expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+        const totalOutflow = fixedMonthly + variableMonthly;
+        const surplus = netIncome - totalOutflow;
+        const savingsRate = netIncome > 0 ? (surplus / netIncome) * 100 : 0;
+
+        const livingBaseline = Math.max(fixedMonthly + variableMonthly, 20000);
+        const efMonths = livingBaseline > 0 ? cashTotal / livingBaseline : 0;
+
+        return {
+          cashTotal, coreVal, themeVal, indivVal, stockTotal, totalCost, stockPnl, stockRoi, netWorth,
+          ded, netBase, netIncome, fixedMonthly, variableMonthly, totalOutflow, surplus, savingsRate, efMonths
+        };
+      }
+
+      // Auto-sync closing prices from prices.json (updated daily by GitHub Actions)
+      async function syncClosingPrices(showFeedback) {
+        try {
+          const res = await fetch('./prices.json?t=' + Date.now(), { cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          if (!data || !data.prices) throw new Error('Invalid JSON');
+
+          let updatedCount = 0;
+          state.stocks.forEach(st => {
+            const key = String(st.ticker || '').trim().toUpperCase();
+            if (data.prices[key] && Number(data.prices[key]) > 0) {
+              st.currentPrice = Number(data.prices[key]);
+              updatedCount++;
+            }
+          });
+
+          state.lastPriceSyncAt = data.updated_at || nowDateTimeStr();
+          saveState();
+          renderAll();
+
+          const statusEl = document.getElementById('prices-json-status');
+          if (statusEl) {
+            statusEl.textContent = `最新盤後行情：${state.lastPriceSyncAt}（來源：${data.source || 'TWSE / TPEx'}，已自動核對 ${updatedCount} 檔持股）`;
+          }
+          if (showFeedback) {
+            showToast(`已同步盤後收盤價（更新 ${updatedCount} 檔持股）`);
+          }
+        } catch (err) {
+          if (showFeedback) {
+            showToast('尚未偵測到 prices.json（部署至 GitHub Pages 後即會自動同步）');
+          }
+        }
+      }
+
+      function renderAll() {
+        const m = computeMetrics();
+        renderBanner();
+        renderOverview(m);
+        renderExpenses(m);
+        renderAssets();
+        renderFixed(m);
+        updateShortcutPreview();
+        if (window.lucide) {
+          lucide.createIcons();
+        }
+      }
+
+      function updateShortcutPreview() {
+        const input = document.getElementById('shortcut-url-preview');
+        if (!input) return;
+        const base = (window.location.protocol === 'http:' || window.location.protocol === 'https:')
+          ? (window.location.origin + window.location.pathname)
+          : 'https://您的帳號.github.io/wealthpilot-tw/';
+        input.value = `${base}?quick=1&amt=120&merchant=7-11&method=Apple%20Pay&cat=飲食`;
+      }
+
+      function renderBanner() {
+        const banner = document.getElementById('sample-banner');
+        if (!banner) return;
+        if (state.usingSampleAssets && !state.dismissedBanner) {
+          banner.classList.remove('hidden');
+        } else {
+          banner.classList.add('hidden');
+        }
+      }
+
+      function renderOverview(m) {
+        const cashPct = m.netWorth > 0 ? (m.cashTotal / m.netWorth) * 100 : 0;
+        const stockPct = m.netWorth > 0 ? (m.stockTotal / m.netWorth) * 100 : 0;
+
+        document.getElementById('kpi-net-worth').textContent = fmtCurrency(m.netWorth);
+        document.getElementById('kpi-net-worth-sub').textContent = `現金 ${cashPct.toFixed(1)}% ・ 台股 ${stockPct.toFixed(1)}%`;
+
+        document.getElementById('kpi-cash-total').textContent = fmtCurrency(m.cashTotal);
+        document.getElementById('kpi-cash-sub').textContent = `共 ${state.banks.length} 個銀行帳戶`;
+        const efBadge = document.getElementById('kpi-ef-badge');
+        efBadge.textContent = `預備金 ${m.efMonths.toFixed(1)} 個月`;
+        efBadge.className = m.efMonths >= 6
+          ? 'px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700'
+          : 'px-2 py-0.5 rounded-full bg-amber-50 text-amber-700';
+
+        document.getElementById('kpi-stock-value').textContent = fmtCurrency(m.stockTotal);
+        const pnlEl = document.getElementById('kpi-stock-pnl');
+        const roiBadge = document.getElementById('kpi-stock-roi-badge');
+        const sign = m.stockPnl >= 0 ? '+' : '';
+        pnlEl.textContent = `未實現損益 ${sign}${fmtCurrency(m.stockPnl)}`;
+        pnlEl.className = m.stockPnl >= 0 ? 'mt-1 text-xs font-medium text-rose-600' : 'mt-1 text-xs font-medium text-emerald-600';
+        roiBadge.textContent = `${sign}${m.stockRoi.toFixed(1)}%`;
+        roiBadge.className = m.stockPnl >= 0
+          ? 'px-2 py-0.5 rounded-full bg-rose-50 text-rose-700'
+          : 'px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700';
+
+        document.getElementById('kpi-monthly-surplus').textContent = fmtCurrency(m.surplus);
+        document.getElementById('kpi-monthly-surplus').className = m.surplus >= 0
+          ? 'mt-2 text-2xl font-bold tracking-tight text-emerald-700'
+          : 'mt-2 text-2xl font-bold tracking-tight text-rose-600';
+        document.getElementById('kpi-savings-rate').textContent = `儲蓄率 ${m.savingsRate.toFixed(1)}%`;
+        document.getElementById('kpi-monthly-sub').textContent = `實領 ${fmtCurrency(m.netIncome)} − 支出 ${fmtCurrency(m.totalOutflow)}`;
+
+        document.getElementById('label-base-salary').textContent = fmtCurrency(state.profile.baseSalary);
+        document.getElementById('input-base-salary').value = state.profile.baseSalary;
+        document.getElementById('calc-labor').textContent = m.ded.laborFee.toLocaleString('zh-TW');
+        document.getElementById('calc-nhi').textContent = m.ded.nhiFee.toLocaleString('zh-TW');
+        document.getElementById('label-overtime').textContent = '+' + fmtCurrency(state.profile.overtime);
+        document.getElementById('input-overtime').value = state.profile.overtime;
+        document.getElementById('select-pension').value = String(state.profile.pensionRate);
+        document.getElementById('label-pension-amt').textContent = `${fmtCurrency(m.ded.pensionFee)} / 月`;
+        document.getElementById('sim-net-income').textContent = fmtCurrency(m.netIncome);
+
+        const tCash = state.targets.cash;
+        const tCore = state.targets.core;
+        const tSat = state.targets.sat;
+        const tSum = tCash + tCore + tSat;
+        document.getElementById('target-cash-pct').value = tCash;
+        document.getElementById('target-core-pct').value = tCore;
+        document.getElementById('target-sat-pct').value = tSat;
+        document.getElementById('target-cash-pct-lbl').textContent = `${tCash}%`;
+        document.getElementById('target-core-pct-lbl').textContent = `${tCore}%`;
+        document.getElementById('target-sat-pct-lbl').textContent = `${tSat}%`;
+
+        const sumBadge = document.getElementById('target-sum-badge');
+        sumBadge.textContent = `目標合計：${tSum}%`;
+        sumBadge.className = tSum === 100
+          ? 'text-xs font-semibold px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 self-start sm:self-auto'
+          : 'text-xs font-semibold px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 self-start sm:self-auto';
+
+        const satVal = m.themeVal + m.indivVal;
+        const diffCash = m.netWorth * (tCash / 100) - m.cashTotal;
+        const diffCore = m.netWorth * (tCore / 100) - m.coreVal;
+        const diffSat = m.netWorth * (tSat / 100) - satVal;
+
+        const fmtDiff = (d) => d >= 0 ? `建議補足 ${fmtCurrency(d)}` : `高於目標 ${fmtCurrency(Math.abs(d))}`;
+        document.getElementById('rebal-cash-msg').textContent = `目前 ${fmtCurrency(m.cashTotal)} (${cashPct.toFixed(1)}%) → ${fmtDiff(diffCash)}`;
+        const corePct = m.netWorth > 0 ? (m.coreVal / m.netWorth) * 100 : 0;
+        const satPct = m.netWorth > 0 ? (satVal / m.netWorth) * 100 : 0;
+        document.getElementById('rebal-core-msg').textContent = `目前 ${fmtCurrency(m.coreVal)} (${corePct.toFixed(1)}%) → ${fmtDiff(diffCore)}`;
+        document.getElementById('rebal-sat-msg').textContent = `目前 ${fmtCurrency(satVal)} (${satPct.toFixed(1)}%) → ${fmtDiff(diffSat)}`;
+
+        const actionBox = document.getElementById('rebal-action-box');
+        if (tSum !== 100) {
+          actionBox.innerHTML = `<strong>提醒：</strong>目前三個目標比例合計為 <strong>${tSum}%</strong>，請調整滑桿使總和剛好為 100%。`;
+        } else if (m.netWorth === 0) {
+          actionBox.innerHTML = `尚未建立銀行或台股資產。請至「<strong>銀行與台股</strong>」分頁新增您的實際餘額與持股，系統將自動為您計算再平衡金額。`;
+        } else {
+          const dcaSuggest = Math.max(0, Math.round(m.surplus * 0.8));
+          const buyFocus = diffCore >= diffSat ? '核心市值型 ETF' : '衛星/個股';
+          actionBox.innerHTML = `<strong>本月操作參考：</strong>預估可投資結餘約 <strong>${fmtCurrency(m.surplus)}</strong>。建議優先將新資金（例如定期定額 <strong>${fmtCurrency(dcaSuggest)}</strong>）投入偏低項目「<strong>${buyFocus}</strong>」以自然再平衡，無須急於賣出持股。`;
+        }
+
+        renderCharts(m);
+      }
+
+      function renderCharts(m) {
+        if (typeof Chart === 'undefined') return;
+        const allocCtx = document.getElementById('chart-allocation');
+        const cfCtx = document.getElementById('chart-cashflow');
+        if (!allocCtx || !cfCtx) return;
+
+        const allocData = [m.cashTotal, m.coreVal, m.themeVal, m.indivVal];
+        const hasAssets = allocData.some(v => v > 0);
+
+        if (allocationChart) allocationChart.destroy();
+        allocationChart = new Chart(allocCtx, {
+          type: 'doughnut',
+          data: {
+            labels: ['銀行現金', '核心 ETF', '主題 ETF', '台股個股'],
+            datasets: [{
+              data: hasAssets ? allocData : [1],
+              backgroundColor: hasAssets ? ['#334155', '#059669', '#0284c7', '#f59e0b'] : ['#e2e8f0'],
+              borderWidth: 2,
+              borderColor: '#ffffff'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '64%',
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 12 } } } }
+          }
+        });
+
+        if (cashflowChart) cashflowChart.destroy();
+        cashflowChart = new Chart(cfCtx, {
+          type: 'bar',
+          data: {
+            labels: ['月實領收入', '固定支出(含年繳攤提)', '本月變動消費', '預估可投資結餘'],
+            datasets: [{
+              label: '金額 (NTD)',
+              data: [
+                Math.round(m.netIncome),
+                Math.round(m.fixedMonthly),
+                Math.round(m.variableMonthly),
+                Math.max(0, Math.round(m.surplus))
+              ],
+              backgroundColor: ['#0f172a', '#64748b', '#f43f5e', '#10b981'],
+              borderRadius: 8
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+              x: { grid: { display: false } }
+            }
+          }
+        });
+      }
+
+      function renderExpenses(m) {
+        document.getElementById('expense-month-total').textContent = fmtCurrency(m.variableMonthly);
+        document.querySelectorAll('.method-chip').forEach(btn => {
+          btn.classList.toggle('chip-active', btn.dataset.method === state.selectedMethod);
+          btn.classList.toggle('chip-inactive', btn.dataset.method !== state.selectedMethod);
+        });
+
+        const bankSel = document.getElementById('exp-deduct-bank');
+        const prevBank = bankSel.value;
+        bankSel.innerHTML = '<option value="">僅記帳（信用卡待繳/不扣活存）</option>';
+        state.banks.forEach(b => {
+          const opt = document.createElement('option');
+          opt.value = b.id;
+          opt.textContent = `扣款：${b.name} (${fmtCurrency(b.balance)})`;
+          bankSel.appendChild(opt);
+        });
+        bankSel.value = prevBank;
+
+        const fMethod = document.getElementById('filter-exp-method').value;
+        const fCat = document.getElementById('filter-exp-cat').value;
+        const filtered = state.expenses.filter(e => (fMethod === 'ALL' || e.method === fMethod) && (fCat === 'ALL' || e.category === fCat));
+
+        const tbody = document.getElementById('expense-tbody');
+        if (filtered.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-xs text-slate-400">尚無消費紀錄，點擊上方「一鍵快記」按鈕或填寫表單即可記錄！</td></tr>';
+          return;
+        }
+        tbody.innerHTML = filtered.map(e => `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 pr-3 text-xs text-slate-500 whitespace-nowrap">${escapeHtml(e.date)}</td>
+            <td class="py-2.5 px-3 font-medium text-slate-800">${escapeHtml(e.merchant)}</td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs">${escapeHtml(e.category)}</span></td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-xs font-medium">${escapeHtml(e.method)}</span></td>
+            <td class="py-2.5 px-3 text-right font-semibold text-rose-600">-${fmtCurrency(e.amount)}</td>
+            <td class="py-2.5 pl-3 text-right">
+              <button type="button" data-del-exp="${e.id}" class="text-xs text-slate-400 hover:text-rose-600 cursor-pointer">刪除</button>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      function renderAssets() {
+        const grid = document.getElementById('bank-cards-grid');
+        if (state.banks.length === 0) {
+          grid.innerHTML = '<div class="col-span-full py-8 text-center text-xs text-slate-400 border border-dashed border-slate-300 rounded-xl">尚未新增銀行帳戶，請點右上角「新增銀行帳戶」。</div>';
+        } else {
+          grid.innerHTML = state.banks.map(b => `
+            <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="text-sm font-bold text-slate-900">${escapeHtml(b.name)}</div>
+                  <div class="text-xs text-slate-500 mt-0.5">${escapeHtml(b.type)} ・ 年利率 ${Number(b.apr || 0).toFixed(2)}%</div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" data-edit-bank="${b.id}" class="px-2 py-1 rounded-lg bg-white border border-slate-200 hover:border-slate-400 text-xs text-slate-700 cursor-pointer">編輯</button>
+                  <button type="button" data-del-bank="${b.id}" class="px-2 py-1 rounded-lg bg-white border border-slate-200 hover:border-rose-400 text-xs text-rose-600 cursor-pointer">刪除</button>
+                </div>
+              </div>
+              <div class="text-xl font-bold text-slate-900">${fmtCurrency(b.balance)}</div>
+            </div>
+          `).join('');
+        }
+
+        const tbody = document.getElementById('stock-tbody');
+        if (state.stocks.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-xs text-slate-400">尚未新增台股持股，請點擊右上角「新增台股持股」或「CSV / 現價貼上」。</td></tr>';
+          return;
+        }
+        tbody.innerHTML = state.stocks.map(s => {
+          const val = (Number(s.shares) || 0) * (Number(s.currentPrice) || 0);
+          const cost = (Number(s.shares) || 0) * (Number(s.avgCost) || 0);
+          const pnl = val - cost;
+          const roi = cost > 0 ? (pnl / cost) * 100 : 0;
+          const pnlClass = pnl >= 0 ? 'text-rose-600' : 'text-emerald-600';
+          const sign = pnl >= 0 ? '+' : '';
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 pr-3">
+                <div class="font-bold text-slate-900">${escapeHtml(s.ticker)}</div>
+                <div class="text-xs text-slate-500">${escapeHtml(s.name)}</div>
+              </td>
+              <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs">${escapeHtml(s.category)}</span></td>
+              <td class="py-2.5 px-3 text-right font-mono text-xs">${Number(s.shares).toLocaleString('zh-TW')}</td>
+              <td class="py-2.5 px-3 text-right font-mono text-xs">${Number(s.avgCost).toFixed(2)}</td>
+              <td class="py-2.5 px-3 text-right font-mono text-xs font-semibold">${Number(s.currentPrice).toFixed(2)}</td>
+              <td class="py-2.5 px-3 text-right font-semibold text-slate-900">${fmtCurrency(val)}</td>
+              <td class="py-2.5 px-3 text-right font-semibold ${pnlClass}">
+                <div>${sign}${fmtCurrency(pnl)}</div>
+                <div class="text-[11px]">${sign}${roi.toFixed(1)}%</div>
+              </td>
+              <td class="py-2.5 pl-3 text-right whitespace-nowrap space-x-2">
+                <button type="button" data-edit-stock="${s.id}" class="text-xs text-slate-600 hover:text-slate-900 cursor-pointer">編輯</button>
+                <button type="button" data-del-stock="${s.id}" class="text-xs text-slate-400 hover:text-rose-600 cursor-pointer">刪除</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function renderFixed(m) {
+        document.getElementById('fixed-monthly-sum').textContent = fmtCurrency(m.fixedMonthly);
+        document.getElementById('fixed-annual-sum').textContent = fmtCurrency(m.fixedMonthly * 12);
+        const cycleLabel = { monthly: '每月繳', quarterly: '每季繳', yearly: '每年繳' };
+        const tbody = document.getElementById('fixed-tbody');
+        if (state.fixedExpenses.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-xs text-slate-400">尚未設定固定支出。</td></tr>';
+          return;
+        }
+        tbody.innerHTML = state.fixedExpenses.map(f => {
+          const mEq = monthlyEquivalent(f);
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 pr-3 font-medium text-slate-900">${escapeHtml(f.name)}</td>
+              <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs">${cycleLabel[f.cycle] || '每月繳'}</span></td>
+              <td class="py-2.5 px-3 text-right font-semibold text-slate-800">${fmtCurrency(f.amount)}</td>
+              <td class="py-2.5 px-3 text-right text-slate-700">${fmtCurrency(mEq)} / 月</td>
+              <td class="py-2.5 px-3 text-right text-slate-500">${fmtCurrency(mEq * 12)} / 年</td>
+              <td class="py-2.5 pl-3 text-right">
+                <button type="button" data-del-fixed="${f.id}" class="text-xs text-slate-400 hover:text-rose-600 cursor-pointer">刪除</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+
+      function nowDateTimeStr() {
+        const d = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+
+      function addExpense(merchant, amount, category, method, bankId) {
+        const amt = Math.max(1, Math.round(Number(amount) || 0));
+        if (!merchant || !amt) return;
+        state.expenses.unshift({
+          id: 'e_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          date: nowDateTimeStr(),
+          merchant: merchant.trim(),
+          amount: amt,
+          category: category || '其他',
+          method: method || state.selectedMethod || 'Apple Pay'
+        });
+        if (bankId) {
+          const bank = state.banks.find(b => b.id === bankId);
+          if (bank) bank.balance = Math.max(0, (Number(bank.balance) || 0) - amt);
+        }
+        saveState();
+        renderAll();
+        showToast(`已記帳：${merchant} ${fmtCurrency(amt)}（${method || state.selectedMethod}）`);
+      }
+
+      function buildGeminiBrief() {
+        const m = computeMetrics();
+        const cashPct = m.netWorth > 0 ? ((m.cashTotal / m.netWorth) * 100).toFixed(1) : '0.0';
+        const corePct = m.netWorth > 0 ? ((m.coreVal / m.netWorth) * 100).toFixed(1) : '0.0';
+        const satPct = m.netWorth > 0 ? (((m.themeVal + m.indivVal) / m.netWorth) * 100).toFixed(1) : '0.0';
+
+        const bankLines = state.banks.map(b => `  - ${b.name} (${b.type}, ${b.apr}%): ${fmtCurrency(b.balance)}`).join('\n') || '  - 無';
+        const stockLines = state.stocks.map(s => {
+          const val = s.shares * s.currentPrice;
+          const pnl = val - (s.shares * s.avgCost);
+          const roi = s.avgCost > 0 ? ((s.currentPrice - s.avgCost) / s.avgCost) * 100 : 0;
+          return `  - ${s.ticker} ${s.name} [${s.category}]: ${s.shares}股, 均價 ${s.avgCost}, 現價 ${s.currentPrice}, 市值 ${fmtCurrency(val)}, 損益 ${pnl >= 0 ? '+' : ''}${fmtCurrency(pnl)} (${roi >= 0 ? '+' : ''}${roi.toFixed(1)}%)`;
+        }).join('\n') || '  - 無';
+        const fixedLines = state.fixedExpenses.map(f => `  - ${f.name}: ${fmtCurrency(f.amount)} (${f.cycle === 'yearly' ? '年繳' : f.cycle === 'quarterly' ? '季繳' : '月繳'}，月攤提 ${fmtCurrency(monthlyEquivalent(f))})`).join('\n') || '  - 無';
+
+        return `【我的最新個人理財與資產配置快照｜請幫我分析並給操作建議】
+1. 基本與月現金流（台灣 NTD）
+- 全薪：${fmtCurrency(state.profile.baseSalary)}（2026 勞保自付 ${fmtCurrency(m.ded.laborFee)}、健保自付 ${fmtCurrency(m.ded.nhiFee)}、勞退自提 ${state.profile.pensionRate}% = ${fmtCurrency(m.ded.pensionFee)}）
+- 本月預估加班費：${fmtCurrency(state.profile.overtime)}
+- 本月預估實領總額：${fmtCurrency(m.netIncome)}
+- 固定支出月攤提：${fmtCurrency(m.fixedMonthly)}｜本月已記變動消費：${fmtCurrency(m.variableMonthly)}
+- 本月預估可投資結餘：${fmtCurrency(m.surplus)}（儲蓄率 ${m.savingsRate.toFixed(1)}%）
+
+2. 總資產淨值與配置：${fmtCurrency(m.netWorth)}
+- 現金活存：${fmtCurrency(m.cashTotal)}（佔 ${cashPct}%，目標 ${state.targets.cash}%，緊急預備金約 ${m.efMonths.toFixed(1)} 個月）
+- 核心 ETF：${fmtCurrency(m.coreVal)}（佔 ${corePct}%，目標 ${state.targets.core}%）
+- 衛星/個股：${fmtCurrency(m.themeVal + m.indivVal)}（佔 ${satPct}%，目標 ${state.targets.sat}%）
+- 台股總市值：${fmtCurrency(m.stockTotal)}｜總未實現損益：${m.stockPnl >= 0 ? '+' : ''}${fmtCurrency(m.stockPnl)} (${m.stockRoi >= 0 ? '+' : ''}${m.stockRoi.toFixed(1)}%)
+
+3. 各銀行帳戶餘額
+${bankLines}
+
+4. 台股庫存明細
+${stockLines}
+
+5. 固定支出清單
+${fixedLines}
+
+請問 Gemini：以我目前的現金水位、持股結構與本月結餘，這週／本月應該如何分配定期定額或進行再平衡操作？`;
+      }
+
+      function copyText(text, okMsg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(okMsg)).catch(() => fallbackCopy(text, okMsg));
+        } else {
+          fallbackCopy(text, okMsg);
+        }
+      }
+
+      function fallbackCopy(text, okMsg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(okMsg);
+        } catch (e) {
+          showToast('請手動全選複製文字框內容');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function openModal(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+      }
+
+      function closeModal(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }
+
+      // Tabs
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          document.querySelectorAll('.nav-tab').forEach(b => {
+            b.classList.toggle('tab-active', b === btn);
+            b.classList.toggle('tab-inactive', b !== btn);
+          });
+          document.querySelectorAll('.tab-view').forEach(v => v.classList.add('hidden'));
+          const viewEl = document.getElementById('view-' + target);
+          if (viewEl) viewEl.classList.remove('hidden');
+          if (target === 'overview') renderCharts(computeMetrics());
+        });
+      });
+
+      document.querySelectorAll('[data-close-modal]').forEach(btn => {
+        btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+      });
+
+      document.getElementById('btn-clear-samples').addEventListener('click', () => {
+        state.banks = [];
+        state.stocks = [];
+        state.usingSampleAssets = false;
+        saveState();
+        renderAll();
+        showToast('已清空範例資產');
+      });
+
+      document.getElementById('btn-dismiss-banner').addEventListener('click', () => {
+        state.dismissedBanner = true;
+        saveState();
+        renderBanner();
+      });
+
+      document.getElementById('input-base-salary').addEventListener('input', (e) => {
+        state.profile.baseSalary = Math.max(0, Number(e.target.value) || 0);
+        saveState();
+        renderOverview(computeMetrics());
+      });
+
+      document.getElementById('input-overtime').addEventListener('input', (e) => {
+        state.profile.overtime = Math.max(0, Number(e.target.value) || 0);
+        saveState();
+        renderOverview(computeMetrics());
+      });
+
+      document.getElementById('select-pension').addEventListener('change', (e) => {
+        state.profile.pensionRate = Number(e.target.value) || 0;
+        saveState();
+        renderOverview(computeMetrics());
+      });
+
+      ['cash', 'core', 'sat'].forEach(key => {
+        document.getElementById(`target-${key}-pct`).addEventListener('input', (e) => {
+          state.targets[key] = Number(e.target.value) || 0;
+          saveState();
+          renderOverview(computeMetrics());
+        });
+      });
+
+      document.getElementById('payment-method-chips').addEventListener('click', (e) => {
+        const btn = e.target.closest('.method-chip');
+        if (!btn) return;
+        state.selectedMethod = btn.dataset.method;
+        saveState();
+        renderExpenses(computeMetrics());
+      });
+
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          try {
+            const p = JSON.parse(btn.dataset.preset);
+            addExpense(p.merchant, p.amount, p.category, state.selectedMethod, document.getElementById('exp-deduct-bank').value);
+          } catch (e) {}
+        });
+      });
+
+      document.getElementById('form-add-expense').addEventListener('submit', (e) => {
+        e.preventDefault();
+        addExpense(
+          document.getElementById('exp-merchant').value,
+          document.getElementById('exp-amount').value,
+          document.getElementById('exp-category').value,
+          state.selectedMethod,
+          document.getElementById('exp-deduct-bank').value
+        );
+        document.getElementById('exp-amount').value = '';
+        document.getElementById('exp-merchant').value = '';
+      });
+
+      document.getElementById('filter-exp-method').addEventListener('change', () => renderExpenses(computeMetrics()));
+      document.getElementById('filter-exp-cat').addEventListener('change', () => renderExpenses(computeMetrics()));
+      document.getElementById('expense-tbody').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-del-exp]');
+        if (!btn) return;
+        state.expenses = state.expenses.filter(item => item.id !== btn.dataset.delExp);
+        saveState();
+        renderAll();
+        showToast('已刪除消費紀錄');
+      });
+
+      // Bank CRUD
+      document.getElementById('btn-add-bank-modal').addEventListener('click', () => {
+        document.getElementById('modal-bank-title').textContent = '新增銀行帳戶';
+        document.getElementById('bank-id').value = '';
+        document.getElementById('bank-name').value = '';
+        document.getElementById('bank-type').value = '高利活存';
+        document.getElementById('bank-apr').value = '1.5';
+        document.getElementById('bank-balance').value = '';
+        openModal('modal-bank');
+      });
+
+      document.getElementById('form-bank').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('bank-id').value;
+        const payload = {
+          id: id || ('b_' + Date.now()),
+          name: document.getElementById('bank-name').value.trim(),
+          type: document.getElementById('bank-type').value,
+          apr: Number(document.getElementById('bank-apr').value) || 0,
+          balance: Math.max(0, Math.round(Number(document.getElementById('bank-balance').value) || 0))
+        };
+        if (id) {
+          const idx = state.banks.findIndex(b => b.id === id);
+          if (idx >= 0) state.banks[idx] = payload;
+        } else {
+          state.banks.push(payload);
+        }
+        state.usingSampleAssets = false;
+        saveState();
+        closeModal('modal-bank');
+        renderAll();
+        showToast('銀行帳戶已儲存');
+      });
+
+      document.getElementById('bank-cards-grid').addEventListener('click', (e) => {
+        const editBtn = e.target.closest('[data-edit-bank]');
+        if (editBtn) {
+          const b = state.banks.find(x => x.id === editBtn.dataset.editBank);
+          if (!b) return;
+          document.getElementById('modal-bank-title').textContent = '編輯銀行帳戶';
+          document.getElementById('bank-id').value = b.id;
+          document.getElementById('bank-name').value = b.name;
+          document.getElementById('bank-type').value = b.type;
+          document.getElementById('bank-apr').value = b.apr;
+          document.getElementById('bank-balance').value = b.balance;
+          openModal('modal-bank');
+          return;
+        }
+        const delBtn = e.target.closest('[data-del-bank]');
+        if (delBtn) {
+          state.banks = state.banks.filter(x => x.id !== delBtn.dataset.delBank);
+          saveState();
+          renderAll();
+          showToast('已刪除銀行帳戶');
+        }
+      });
+
+      // Stock CRUD & Price Sync
+      document.getElementById('btn-sync-prices').addEventListener('click', () => syncClosingPrices(true));
+
+      document.getElementById('btn-add-stock-modal').addEventListener('click', () => {
+        document.getElementById('modal-stock-title').textContent = '新增台股持股';
+        document.getElementById('stock-id').value = '';
+        document.getElementById('stock-ticker').value = '';
+        document.getElementById('stock-name').value = '';
+        document.getElementById('stock-cat').value = '核心ETF';
+        document.getElementById('stock-shares').value = '';
+        document.getElementById('stock-avg').value = '';
+        document.getElementById('stock-price').value = '';
+        openModal('modal-stock');
+      });
+
+      document.getElementById('form-stock').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('stock-id').value;
+        const payload = {
+          id: id || ('s_' + Date.now()),
+          ticker: document.getElementById('stock-ticker').value.trim().toUpperCase(),
+          name: document.getElementById('stock-name').value.trim(),
+          category: document.getElementById('stock-cat').value,
+          shares: Math.max(1, Math.round(Number(document.getElementById('stock-shares').value) || 0)),
+          avgCost: Math.max(0.01, Number(document.getElementById('stock-avg').value) || 0),
+          currentPrice: Math.max(0.01, Number(document.getElementById('stock-price').value) || 0)
+        };
+        if (id) {
+          const idx = state.stocks.findIndex(s => s.id === id);
+          if (idx >= 0) state.stocks[idx] = payload;
+        } else {
+          state.stocks.push(payload);
+        }
+        state.usingSampleAssets = false;
+        saveState();
+        closeModal('modal-stock');
+        renderAll();
+        showToast('台股持股已儲存');
+      });
+
+      document.getElementById('stock-tbody').addEventListener('click', (e) => {
+        const editBtn = e.target.closest('[data-edit-stock]');
+        if (editBtn) {
+          const s = state.stocks.find(x => x.id === editBtn.dataset.editStock);
+          if (!s) return;
+          document.getElementById('modal-stock-title').textContent = '編輯台股持股';
+          document.getElementById('stock-id').value = s.id;
+          document.getElementById('stock-ticker').value = s.ticker;
+          document.getElementById('stock-name').value = s.name;
+          document.getElementById('stock-cat').value = s.category;
+          document.getElementById('stock-shares').value = s.shares;
+          document.getElementById('stock-avg').value = s.avgCost;
+          document.getElementById('stock-price').value = s.currentPrice;
+          openModal('modal-stock');
+          return;
+        }
+        const delBtn = e.target.closest('[data-del-stock]');
+        if (delBtn) {
+          state.stocks = state.stocks.filter(x => x.id !== delBtn.dataset.delStock);
+          saveState();
+          renderAll();
+          showToast('已刪除持股');
+        }
+      });
+
+      // CSV & 2-Column Quick Price Import
+      document.getElementById('btn-csv-import-modal').addEventListener('click', () => openModal('modal-csv'));
+      document.getElementById('btn-run-csv-import').addEventListener('click', () => {
+        const raw = document.getElementById('csv-input-area').value.trim();
+        if (!raw) {
+          showToast('請先貼上 CSV 或「代號 現價」內容');
+          return;
+        }
+        const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const fullRows = [];
+        let quickPriceCount = 0;
+
+        lines.forEach((line, idx) => {
+          const cols = line.split(/[,\t]+/).map(c => c.trim()).filter(Boolean);
+          if (cols.length >= 6 && !isNaN(Number(cols[3]))) {
+            fullRows.push({
+              id: 's_csv_' + Date.now() + '_' + idx,
+              ticker: cols[0].toUpperCase(),
+              name: cols[1],
+              category: ['核心ETF', '主題ETF', '個股'].includes(cols[2]) ? cols[2] : '個股',
+              shares: Math.max(1, Math.round(Number(cols[3]))),
+              avgCost: Math.max(0.01, Number(cols[4])),
+              currentPrice: Math.max(0.01, Number(cols[5]))
+            });
+          } else {
+            const pair = line.split(/[,\s\t]+/).map(c => c.trim()).filter(Boolean);
+            if (pair.length === 2 && !isNaN(Number(pair[1])) && Number(pair[1]) > 0) {
+              const t = pair[0].toUpperCase();
+              const match = state.stocks.find(s => s.ticker.toUpperCase() === t);
+              if (match) {
+                match.currentPrice = Number(pair[1]);
+                quickPriceCount++;
+              }
+            }
+          }
+        });
+
+        if (fullRows.length === 0 && quickPriceCount === 0) {
+          showToast('格式無法辨識，請貼上 6 欄 CSV 或「代號 現價」');
+          return;
+        }
+        if (fullRows.length > 0) {
+          state.stocks = document.getElementById('csv-replace-all').checked ? fullRows : state.stocks.concat(fullRows);
+          state.usingSampleAssets = false;
+        }
+        saveState();
+        closeModal('modal-csv');
+        document.getElementById('csv-input-area').value = '';
+        renderAll();
+        showToast(fullRows.length > 0 ? `成功匯入 ${fullRows.length} 檔持股` : `已更新 ${quickPriceCount} 檔收盤價`);
+      });
+
+      // Fixed Expenses
+      document.getElementById('form-add-fixed').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('fix-name').value.trim();
+        const amount = Math.max(1, Math.round(Number(document.getElementById('fix-amount').value) || 0));
+        const cycle = document.getElementById('fix-cycle').value;
+        if (!name || !amount) return;
+        state.fixedExpenses.push({ id: 'f_' + Date.now(), name, amount, cycle });
+        saveState();
+        document.getElementById('fix-name').value = '';
+        document.getElementById('fix-amount').value = '';
+        renderAll();
+        showToast(`已新增固定支出：${name}`);
+      });
+
+      document.getElementById('fixed-tbody').addEventListener('click', (e) => {
+        const delBtn = e.target.closest('[data-del-fixed]');
+        if (!delBtn) return;
+        state.fixedExpenses = state.fixedExpenses.filter(f => f.id !== delBtn.dataset.delFixed);
+        saveState();
+        renderAll();
+        showToast('已刪除固定支出');
+      });
+
+      // Gemini Brief Modal
+      document.getElementById('btn-open-gemini-modal').addEventListener('click', () => {
+        document.getElementById('gemini-brief-text').value = buildGeminiBrief();
+        openModal('modal-gemini');
+      });
+
+      document.getElementById('btn-copy-gemini-brief').addEventListener('click', () => {
+        copyText(document.getElementById('gemini-brief-text').value, '已複製資產配置快照，可直接貼給 Gemini 討論！');
+      });
+
+      // Shortcut URL test & copy
+      document.getElementById('btn-test-quick-param').addEventListener('click', () => {
+        addExpense('7-11（捷徑模擬）', 120, '飲食', 'Apple Pay', '');
+      });
+
+      document.getElementById('btn-copy-shortcut-tpl').addEventListener('click', () => {
+        copyText(document.getElementById('shortcut-url-preview').value, '已複製完整網址範本');
+      });
+
+      // JSON Export / Import / Reset
+      document.getElementById('btn-export-json').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `wealthpilot_backup_${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('已下載 JSON 備份檔');
+      });
+
+      document.getElementById('input-import-json').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            state = Object.assign(getDefaultState(), JSON.parse(String(reader.result)));
+            saveState();
+            renderAll();
+            showToast('已成功還原 JSON 備份資料');
+          } catch (err) {
+            showToast('JSON 檔案格式錯誤，無法匯入');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('btn-reset-default').addEventListener('click', () => {
+        state = getDefaultState();
+        saveState();
+        renderAll();
+        showToast('已恢復初始預設設定');
+      });
+
+      // URL Quick-Log with history cleanup to prevent duplicate entries on reload
+      function handleUrlQuickLog() {
+        try {
+          const params = new URLSearchParams(window.location.search);
+          if (params.get('quick') === '1') {
+            const amt = Number(params.get('amt') || params.get('amount') || 0);
+            const merchant = params.get('merchant') || '行動支付消費';
+            const method = params.get('method') || 'Apple Pay';
+            const cat = params.get('cat') || '飲食';
+            if (amt > 0) {
+              addExpense(merchant, amt, cat, method, '');
+            }
+            if (window.history && window.history.replaceState) {
+              window.history.replaceState({}, document.title, window.location.pathname);
+            }
+          }
+        } catch (e) {}
+      }
+
+      // Register PWA Service Worker
+      if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+
+      // Init
+      renderAll();
+      handleUrlQuickLog();
+      syncClosingPrices(false);
+    })();
+  </script>
+</body>
+</html>
