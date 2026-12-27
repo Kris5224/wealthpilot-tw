@@ -548,6 +548,50 @@
     <!-- ==================== TAB 5: SHORTCUTS & BACKUP ==================== -->
     <section id="view-sync" class="tab-view hidden space-y-5">
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- Google Sheets Cloud Sync Card (v3) -->
+        <div class="bg-white rounded-2xl p-5 border-2 border-emerald-200 shadow-sm space-y-4 lg:col-span-2">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="cloud" class="w-4 h-4 text-emerald-600"></i>
+                Google 試算表雲端同步（跨裝置 + 靜默記帳）
+              </h2>
+              <p class="text-xs text-slate-500 mt-1">串接自己的 Google 試算表後，主畫面 App、Safari 與電腦資料自動同步，且 iPhone 捷徑可直接背景寫入不跳出瀏覽器。</p>
+            </div>
+            <span id="cloud-sync-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold shrink-0 w-fit">
+              <span class="w-2 h-2 rounded-full bg-slate-400"></span>尚未設定雲端
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div class="md:col-span-2">
+              <label for="cloud-sync-url" class="block text-xs font-semibold text-slate-700 mb-1">Apps Script 網頁應用程式網址（結尾為 /exec）</label>
+              <input id="cloud-sync-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div>
+              <label for="cloud-sync-token" class="block text-xs font-semibold text-slate-700 mb-1">安全金鑰（與 Code.gs 一致）</label>
+              <input id="cloud-sync-token" type="text" placeholder="wp2026" class="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-cloud-save-pull" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition cursor-pointer">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>儲存並從雲端同步
+            </button>
+            <button id="btn-cloud-push-now" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition cursor-pointer">
+              <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>上傳目前資料至雲端
+            </button>
+            <button id="btn-copy-cloud-raw-url" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition cursor-pointer">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>複製 iPhone 靜默記帳網址前綴
+            </button>
+          </div>
+
+          <div id="cloud-raw-preview-wrap" class="hidden space-y-1 pt-2 border-t border-slate-100">
+            <label for="cloud-raw-preview" class="block text-xs font-semibold text-slate-700">iPhone 捷徑「取得 URL 內容」專用網址前綴（後方接上 URL 編碼文字即可）</label>
+            <input id="cloud-raw-preview" type="text" readonly class="w-full px-3 py-2 text-xs font-mono bg-slate-100 border border-slate-300 rounded-xl text-slate-700" />
+          </div>
+        </div>
+
         <!-- Apple Pay / LINE Pay Automation Guide -->
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
           <div>
@@ -847,6 +891,7 @@
           const detail = document.getElementById('storage-detail-text');
           if (detail) detail.textContent = `已永久儲存於本機（最後更新：${state.lastSavedAt}）`;
         } catch (e) {}
+        scheduleCloudPush();
       }
 
       function fmtCurrency(n) {
@@ -1883,9 +1928,198 @@ ${fixedLines}
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       }
 
+
+      // ==================== CLOUD SYNC (Google Sheets + Apps Script) ====================
+      const CLOUD_CFG_KEY = 'wealth_pilot_tw_cloud_cfg_v1';
+      let cloudPushTimer = null;
+      let isCloudSyncing = false;
+
+      function loadCloudConfig() {
+        try {
+          const raw = localStorage.getItem(CLOUD_CFG_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return { url: '', token: 'wp2026' };
+      }
+
+      function saveCloudConfig(url, token) {
+        const cfg = { url: String(url || '').trim(), token: String(token || '').trim() || 'wp2026' };
+        try { localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+        updateCloudUIStatus(cfg.url ? 'ready' : 'unconfigured');
+        return cfg;
+      }
+
+      function updateCloudUIStatus(mode, detailMsg) {
+        const pill = document.getElementById('cloud-sync-pill');
+        const badge = document.getElementById('save-status-badge');
+        const cfg = loadCloudConfig();
+        const previewWrap = document.getElementById('cloud-raw-preview-wrap');
+        const previewInput = document.getElementById('cloud-raw-preview');
+
+        if (previewWrap && previewInput) {
+          if (cfg.url) {
+            previewWrap.classList.remove('hidden');
+            previewInput.value = `${cfg.url}?token=${encodeURIComponent(cfg.token)}&raw=`;
+          } else {
+            previewWrap.classList.add('hidden');
+          }
+        }
+
+        if (pill) {
+          if (mode === 'syncing') {
+            pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-semibold shrink-0 w-fit';
+            pill.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>雲端同步中...';
+          } else if (mode === 'synced') {
+            pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold shrink-0 w-fit';
+            pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span>${detailMsg || '雲端已同步'}`;
+          } else if (mode === 'error') {
+            pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 text-xs font-semibold shrink-0 w-fit';
+            pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span>${detailMsg || '同步失敗'}`;
+          } else if (mode === 'ready' || cfg.url) {
+            pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold shrink-0 w-fit';
+            pill.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span>已連結雲端';
+          } else {
+            pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold shrink-0 w-fit';
+            pill.innerHTML = '<span class="w-2 h-2 rounded-full bg-slate-400"></span>尚未設定雲端';
+          }
+        }
+
+        if (badge && cfg.url) {
+          if (mode === 'syncing') {
+            badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>雲端同步中';
+          } else if (mode === 'synced') {
+            badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>雲端已同步';
+          } else if (mode === 'error') {
+            badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>僅本機存檔';
+          }
+        }
+      }
+
+      async function syncPullFromCloud(silent) {
+        const cfg = loadCloudConfig();
+        if (!cfg.url) return false;
+        if (isCloudSyncing) return false;
+        isCloudSyncing = true;
+        updateCloudUIStatus('syncing');
+        try {
+          const res = await fetch(`${cfg.url}?action=get&token=${encodeURIComponent(cfg.token)}&_t=${Date.now()}`, { cache: 'no-store' });
+          const data = await res.json();
+          if (!data || !data.ok) {
+            updateCloudUIStatus('error', data && data.error === 'unauthorized' ? '金鑰錯誤' : '讀取失敗');
+            if (!silent) showToast('雲端同步失敗：請檢查網址與安全金鑰');
+            return false;
+          }
+          if (data.state && typeof data.state === 'object' && Object.keys(data.state).length > 0) {
+            const merged = Object.assign(getDefaultState(), data.state);
+            // If cloud only had shortcut expenses (no banks yet), keep local banks/stocks/profile
+            if (!data.state.banks && Array.isArray(state.banks)) merged.banks = state.banks;
+            if (!data.state.stocks && Array.isArray(state.stocks)) merged.stocks = state.stocks;
+            if (!data.state.profile && state.profile) merged.profile = state.profile;
+            if (!data.state.fixedExpenses && Array.isArray(state.fixedExpenses)) merged.fixedExpenses = state.fixedExpenses;
+            if (typeof data.state.usingSampleAssets === 'undefined') merged.usingSampleAssets = state.usingSampleAssets;
+            state = merged;
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+            renderAll();
+            updateCloudUIStatus('synced', `已同步 ${data.updatedAt ? data.updatedAt.slice(11, 16) : ''}`);
+            if (!silent) showToast('已從 Google 試算表同步最新資料');
+          } else {
+            updateCloudUIStatus('ready');
+            if (!silent) showToast('雲端尚無資料，請點「上傳目前資料至雲端」初始化');
+          }
+          return true;
+        } catch (err) {
+          updateCloudUIStatus('error', '無法連線');
+          if (!silent) showToast('雲端連線失敗，請確認 Apps Script 已部署為「所有人」存取');
+          return false;
+        } finally {
+          isCloudSyncing = false;
+        }
+      }
+
+      async function syncPushToCloud(force, silent) {
+        const cfg = loadCloudConfig();
+        if (!cfg.url) return false;
+        updateCloudUIStatus('syncing');
+        try {
+          const res = await fetch(cfg.url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ token: cfg.token, force: !!force, state: state })
+          });
+          const data = await res.json();
+          if (!data || !data.ok) {
+            updateCloudUIStatus('error', data && data.error === 'unauthorized' ? '金鑰錯誤' : '上傳失敗');
+            if (!silent) showToast('上傳雲端失敗：請檢查金鑰與部署權限');
+            return false;
+          }
+          if (data.state && !force) {
+            state = Object.assign(getDefaultState(), data.state);
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+            renderAll();
+          }
+          updateCloudUIStatus('synced', `已同步 ${data.savedAt ? data.savedAt.slice(11, 16) : ''}`);
+          if (!silent) showToast('已成功將最新資料同步至 Google 試算表');
+          return true;
+        } catch (err) {
+          updateCloudUIStatus('error', '上傳失敗');
+          if (!silent) showToast('上傳失敗，請確認網路與 Apps Script 網址');
+          return false;
+        }
+      }
+
+      function scheduleCloudPush() {
+        const cfg = loadCloudConfig();
+        if (!cfg.url) return;
+        clearTimeout(cloudPushTimer);
+        cloudPushTimer = setTimeout(() => { syncPushToCloud(false, true); }, 900);
+      }
+
+      function initCloudSyncUI() {
+        const cfg = loadCloudConfig();
+        const urlEl = document.getElementById('cloud-sync-url');
+        const tokenEl = document.getElementById('cloud-sync-token');
+        if (urlEl) urlEl.value = cfg.url || '';
+        if (tokenEl) tokenEl.value = cfg.token || 'wp2026';
+        updateCloudUIStatus(cfg.url ? 'ready' : 'unconfigured');
+
+        const btnPull = document.getElementById('btn-cloud-save-pull');
+        if (btnPull) {
+          btnPull.addEventListener('click', () => {
+            const c = saveCloudConfig(urlEl.value, tokenEl.value);
+            if (!c.url) { showToast('請先貼上 Apps Script /exec 網址'); return; }
+            syncPullFromCloud(false);
+          });
+        }
+        const btnPush = document.getElementById('btn-cloud-push-now');
+        if (btnPush) {
+          btnPush.addEventListener('click', () => {
+            const c = saveCloudConfig(urlEl.value, tokenEl.value);
+            if (!c.url) { showToast('請先貼上 Apps Script /exec 網址'); return; }
+            syncPushToCloud(true, false);
+          });
+        }
+        const btnCopyCloud = document.getElementById('btn-copy-cloud-raw-url');
+        if (btnCopyCloud) {
+          btnCopyCloud.addEventListener('click', () => {
+            const c = saveCloudConfig(urlEl.value, tokenEl.value);
+            if (!c.url) { showToast('請先貼上 Apps Script /exec 網址'); return; }
+            copyText(`${c.url}?token=${encodeURIComponent(c.token)}&raw=`, '已複製 iPhone 靜默記帳網址前綴');
+          });
+        }
+
+        // Auto-pull when returning to the Home Screen App
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') {
+            syncPullFromCloud(true);
+          }
+        });
+      }
+
       // Init
       renderAll();
+      initCloudSyncUI();
       handleUrlQuickLog();
+      syncPullFromCloud(true);
       syncClosingPrices(false);
     })();
   </script>
